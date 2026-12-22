@@ -368,6 +368,24 @@ else
   exit 1
 fi
 
+# ---------------------------------------------------------
+# 新增：luci-app-lucky（gdy666/luci-app-lucky）
+# ---------------------------------------------------------
+LUCKY_FEED="${GITHUB_WORKSPACE:-$PWD}/lucky-feed"
+if ! clone https://github.com/gdy666/luci-app-lucky.git "$LUCKY_FEED" main; then
+  echo "::error::lucky feed 拉取失败"
+  exit 1
+fi
+if [ -f "$LUCKY_FEED/luci-app-lucky/Makefile" ]; then
+  if ! grep -q 'src-link lucky ' feeds.conf.default; then
+    echo "src-link lucky $LUCKY_FEED" >> feeds.conf.default
+    echo "✅ 已追加 lucky feed: $LUCKY_FEED"
+  fi
+else
+  echo "::error::lucky feed 结构不完整（缺 luci-app-lucky/Makefile）"
+  exit 1
+fi
+
 echo "=========================================="
 echo "diy-part1.sh 完成"
 echo "=========================================="
