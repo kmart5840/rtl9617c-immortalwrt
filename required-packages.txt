@@ -1,0 +1,60 @@
+# 本文件用于本地编译的 defconfig 后校验：每个包必须在 .config 里为 =y
+# 语法：包名=必须为 y；!包名=必须不是 y；# 或空行=忽略
+#
+# 基于仓库原 .github/required-packages.txt，追加本次定制需求。
+
+# ---- RTL9617C 原生 PON / PE / QoS-v2 ----
+rtl9617c-pon-control
+rtl9617c-pe-offload
+luci-app-rtl9617c-pon
+luci-app-rtl9617c-qos-v2
+luci-app-rtl9617c-pe
+
+# ---- 基础插件 ----
+luci-app-frpc
+frpc
+luci-app-zerotier
+zerotier
+luci-app-upnp
+
+# ---- LuCI 基础 ----
+luci
+uhttpd
+luci-theme-argon
+luci-i18n-base-zh-cn
+
+# ---- 本次新增：FXS 电话口 + SIP 语音 ----
+kmod-rtl9617c-fxs
+rtl9617c-fxs-tools
+rtl9617c-fxs-sip
+luci-app-rtl9617c-fxs
+luci-i18n-rtl9617c-fxs-zh-cn
+audio-support
+kmod-sound-core
+
+# ---- 本次新增：OpenClash ----
+luci-app-openclash
+dnsmasq-full
+
+# ---- 本次新增：测速 ----
+luci-app-netspeedtest
+iperf3
+
+# ---- 硬件转发 / 隧道 ----
+kmod-nf-flow
+kmod-nft-offload
+kmod-nft-tproxy
+kmod-wireguard
+kmod-tcp-bbr
+
+# ---- 防撞车：这些绝对不能出现 ----
+!rtl9617c-fxs-h248
+!rtl9617c-fxs-v90d
+!dnsmasq
+!tailscale
+!luci-app-tailscale-community
+!luci-app-rtl9617c-qos
+!docker
+!dockerd
+!luci-app-dockerman
+!tyfza1-fttr-olt

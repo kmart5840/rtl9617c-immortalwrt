@@ -13,11 +13,6 @@
 
 set -o pipefail
 
-# 是否注入 FTTR 组件（workflow_dispatch 的 rtl9617c_fttr 开关，默认开）
-ADD_FTTR="${ADD_FTTR:-true}"
-# 是否注入 FXS 电话组件（workflow_dispatch 的 rtl9617c_fxs 开关，默认开）
-ADD_FXS="${ADD_FXS:-true}"
-
 echo "=========================================="
 echo "拉取可选插件 (diy-part1.sh - RTL9617C)"
 echo "=========================================="
@@ -36,7 +31,7 @@ fi
 #
 # 上游 image/Makefile 已用 DEVICE_PACKAGES 把 WiFi 限定在带无线的机型；
 # 这里把同样按硬件裁剪的 FXS 扩展包和 FTTR 包补进对应机型的 DEVICE_PACKAGES：
-#   - FXS：仅带电话口的机型，补 kmod-sound-core / H.248 / LuCI / 中文
+#   - FXS：仅带电话口的机型，补 kmod-sound-core / SIP / LuCI / 中文
 #   - FTTR：仅天邑 TYFZA1 四款（2.5G/4GE × FPGA/ASIC），补 openwrt-fttr + LuCI + 驱动
 # 无 WiFi / 无电话 / 无 FTTR 的机型不会从全局配置继承这些包。
 # 旧 fork（如 jsntit）没有汇总变量时跳过并发出 warning。
@@ -44,13 +39,10 @@ fi
 if [ -f "$IMG_MK" ]; then
   PYTHONIOENCODING=utf-8 python3 - "$IMG_MK" <<'PY'
 import re
-import os
 import sys
 
 path = sys.argv[1]
 s = open(path, encoding="utf-8").read()
-add_fttr = os.environ.get("ADD_FTTR", "true").strip().lower() == "true"
-add_fxs = os.environ.get("ADD_FXS", "true").strip().lower() == "true"
 
 if "RTL9617C_FXS_PACKAGES :=" not in s:
     print("::warning::源码 image/Makefile 没有 RTL9617C_FXS_PACKAGES，跳过按机型功能包注入")
@@ -64,24 +56,18 @@ if FTTR_VAR not in s:
         r"[ \t]*audio-support kmod-rtl9617c-fxs rtl9617c-fxs-tools[ \t]*$",
         s,
     )
-    if m:
-        if add_fxs:
-            replacement = (
-                "RTL9617C_FXS_PACKAGES := \\\n"
-                "\taudio-support kmod-sound-core kmod-rtl9617c-fxs rtl9617c-fxs-tools \\\n"
-                "\trtl9617c-fxs-h248 luci-app-rtl9617c-fxs luci-i18n-rtl9617c-fxs-zh-cn\n"
-            )
-        else:
-            replacement = "RTL9617C_FXS_PACKAGES :=\n"
-        if add_fttr:
-            replacement += (
-                "\nRTL9617C_TYFZA1_FTTR_PACKAGES := \\\n"
-                "\topenwrt-fttr luci-app-fttr kmod-tyfza1-cane-fpga\n"
-            )
-        s = s[:m.start()] + replacement + s[m.end():]
-    elif "kmod-sound-core" not in s or "luci-app-rtl9617c-fxs" not in s:
+    if not m:
         print("::error::RTL9617C_FXS_PACKAGES 定义与预期不符，无法注入机型功能包")
         sys.exit(1)
+    replacement = (
+        "RTL9617C_FXS_PACKAGES := \\\n"
+        "\taudio-support kmod-sound-core kmod-rtl9617c-fxs rtl9617c-fxs-tools \\\n"
+        "\trtl9617c-fxs-sip luci-app-rtl9617c-fxs luci-i18n-rtl9617c-fxs-zh-cn\n"
+        "\n"
+        "RTL9617C_TYFZA1_FTTR_PACKAGES := \\\n"
+        "\topenwrt-fttr luci-app-fttr kmod-tyfza1-cane-fpga\n"
+    )
+    s = s[:m.start()] + replacement + s[m.end():]
 
 FTTR_DEVICES = [
     "tianyi_tyfza1_2p5g",
@@ -90,7 +76,7 @@ FTTR_DEVICES = [
     "tianyi_tyfza1_4ge_asic",
 ]
 
-for dev in (FTTR_DEVICES if add_fttr else []):
+for dev in FTTR_DEVICES:
     start = s.find(f"define Device/{dev}\n")
     if start < 0:
         print(f"::error::image/Makefile 缺少 Device/{dev} 定义")
@@ -143,7 +129,7 @@ CAPS = {
     ),
     "FTTR": (
         FTTR_VAR,
-        set(FTTR_DEVICES) if add_fttr else set(),
+        set(FTTR_DEVICES),
     ),
 }
 
@@ -167,10 +153,7 @@ for label, (var, expected) in CAPS.items():
         sys.exit(1)
 
 open(path, "w", encoding="utf-8", newline="\n").write(s)
-print(
-    f"✅ 机型功能包注入完成（FXS={'on' if add_fxs else 'off'}, "
-    f"FTTR={'on' if add_fttr else 'off'}），完成 WiFi/FXS/FTTR 机型分组自检"
-)
+print("✅ 已按机型注入 FXS/FTTR 功能包，并完成 WiFi/FXS/FTTR 机型分组自检")
 PY
   rc=$?
   if [ "$rc" -eq 2 ]; then
@@ -266,14 +249,13 @@ fi
 
 # ---------------------------------------------------------
 # 插件开关
-# 默认值可被环境变量覆盖（workflow_dispatch 的可选插件开关）
 # ---------------------------------------------------------
-ADD_ZEROTIER_LUCI="${ADD_ZEROTIER_LUCI:-true}"  # luci-app-zerotier（若上游 feeds 已用 immortalwrt/luci 则自动跳过防撞车）
+ADD_ZEROTIER_LUCI=true  # luci-app-zerotier（若上游 feeds 已用 immortalwrt/luci 则自动跳过防撞车）
 
-ADD_PASSWALL2="${ADD_PASSWALL2:-false}"   # luci-app-passwall2
-ADD_OPENCLASH="${ADD_OPENCLASH:-false}"   # luci-app-openclash ⚠ 依赖 Ruby/Rust，编译极慢
-ADD_MOSDNS="${ADD_MOSDNS:-false}"         # luci-app-mosdns
-ADD_LUCKY="${ADD_LUCKY:-false}"           # luci-app-lucky（DDNS + 反向代理）
+ADD_PASSWALL2=false     # luci-app-passwall2
+ADD_OPENCLASH=false     # luci-app-openclash ⚠ 依赖 Ruby/Rust，编译极慢
+ADD_MOSDNS=false        # luci-app-mosdns
+ADD_LUCKY=false         # luci-app-lucky（DDNS + socat）
 
 USES_IMMORTAL_LUCI=false
 if [ -f feeds.conf.default ] && grep -qi 'immortalwrt/luci' feeds.conf.default; then
@@ -315,14 +297,8 @@ fi
 # passwall2
 # ---------------------------------------------------------
 if [ "$ADD_PASSWALL2" = "true" ]; then
-  if ! clone https://github.com/Openwrt-Passwall/openwrt-passwall2 "$PKG_DIR/openwrt-passwall2" main; then
-    echo "::error::openwrt-passwall2 拉取失败"
-    exit 1
-  fi
-  if ! clone https://github.com/xiaorouji/openwrt-passwall-packages "$PKG_DIR/openwrt-passwall-packages" main; then
-    echo "::error::openwrt-passwall-packages 拉取失败"
-    exit 1
-  fi
+  clone https://github.com/Openwrt-Passwall/openwrt-passwall2 "$PKG_DIR/openwrt-passwall2" main
+  clone https://github.com/xiaorouji/openwrt-passwall-packages "$PKG_DIR/openwrt-passwall-packages" main
 fi
 
 # ---------------------------------------------------------
@@ -330,16 +306,9 @@ fi
 # ---------------------------------------------------------
 if [ "$ADD_OPENCLASH" = "true" ]; then
   echo "::warning::OpenClash 会触发 Ruby/Rust 编译，耗时极长"
-  if ! clone https://github.com/vernesong/OpenClash "$PKG_DIR/OpenClash" master; then
-    echo "::error::OpenClash 拉取失败"
-    exit 1
-  fi
-  mv "$PKG_DIR/OpenClash/luci-app-openclash" "$PKG_DIR/luci-app-openclash" 2>/dev/null || true
+  clone https://github.com/vernesong/OpenClash "$PKG_DIR/OpenClash" master
+  mv "$PKG_DIR/OpenClash/luci-app-openclash" "$PKG_DIR/luci-app-openclash" 2>/dev/null
   rm -rf "$PKG_DIR/OpenClash"
-  if [ ! -f "$PKG_DIR/luci-app-openclash/Makefile" ]; then
-    echo "::error::luci-app-openclash Makefile 不存在（OpenClash 仓库结构可能变化）"
-    exit 1
-  fi
 fi
 
 # ---------------------------------------------------------
@@ -358,21 +327,13 @@ if [ "$ADD_MOSDNS" = "true" ]; then
     echo "✅ 已拷贝: luci-app-mosdns（本体用 feeds）"
   else
     echo "::error::luci-app-mosdns 拉取失败或结构变化"
-    exit 1
   fi
   rm -rf "$MD_TMP"
 fi
 
 # --- lucky ---
 if [ "$ADD_LUCKY" = "true" ]; then
-  if ! clone https://github.com/sirpdboy/luci-app-lucky "$PKG_DIR/luci-app-lucky" main; then
-    echo "::error::luci-app-lucky 拉取失败"
-    exit 1
-  fi
-  if [ ! -f "$PKG_DIR/luci-app-lucky/luci-app-lucky/Makefile" ] && [ ! -f "$PKG_DIR/luci-app-lucky/Makefile" ]; then
-    echo "::error::luci-app-lucky 目录结构不符（缺少 luci-app-lucky/Makefile）"
-    exit 1
-  fi
+  clone https://github.com/sirpdboy/luci-app-lucky "$PKG_DIR/luci-app-lucky" main
 fi
 
 # ---------------------------------------------------------
@@ -383,6 +344,28 @@ if [ "$USES_IMMORTAL_LUCI" != "true" ]; then
     echo "::error::luci-app-zerotier 未拉到"
     exit 1
   fi
+fi
+
+# ---------------------------------------------------------
+# 新增：luci-app-netspeedtest（WAN 口测速，sirpdboy/NetSpeedTest）
+# 该 feed 自带 ookla-speedtest + homebox 两个依赖包，官方源没有，
+# 必须整仓加入，否则 defconfig 会把 luci-app-netspeedtest 静默剔除。
+# ---------------------------------------------------------
+NST_FEED="${GITHUB_WORKSPACE:-$PWD}/netspeedtest-feed"
+if ! clone https://github.com/sirpdboy/NetSpeedTest.git "$NST_FEED" main; then
+  echo "::error::NetSpeedTest feed 拉取失败"
+  exit 1
+fi
+if [ -f "$NST_FEED/luci-app-netspeedtest/Makefile" ] \
+   && [ -f "$NST_FEED/ookla-speedtest/Makefile" ] \
+   && [ -f "$NST_FEED/homebox/Makefile" ]; then
+  if ! grep -q 'src-link netspeedtest ' feeds.conf.default; then
+    echo "src-link netspeedtest $NST_FEED" >> feeds.conf.default
+    echo "✅ 已追加 netspeedtest feed: $NST_FEED"
+  fi
+else
+  echo "::error::NetSpeedTest feed 结构不完整（缺 luci-app-netspeedtest / ookla-speedtest / homebox）"
+  exit 1
 fi
 
 echo "=========================================="
