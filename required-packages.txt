@@ -54,8 +54,6 @@ kmod-tcp-bbr
 !luci-app-rtl9617c-qos
 !docker
 !dockerd
-!luci-app-frpc
-!frpc
-!luci-app-upnp
+
 !luci-app-dockerman
 !tyfza1-fttr-olt
