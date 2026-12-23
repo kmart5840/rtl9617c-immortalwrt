@@ -11,11 +11,9 @@ luci-app-rtl9617c-qos-v2
 luci-app-rtl9617c-pe
 
 # ---- 基础插件 ----
-luci-app-frpc
-frpc
 luci-app-zerotier
 zerotier
-luci-app-upnp
+luci-app-lucky
 
 # ---- LuCI 基础 ----
 luci
