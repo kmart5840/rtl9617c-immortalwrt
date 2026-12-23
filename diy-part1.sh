@@ -359,6 +359,7 @@ fi
 if [ -f "$NST_FEED/luci-app-netspeedtest/Makefile" ] \
    && [ -f "$NST_FEED/ookla-speedtest/Makefile" ] \
    && [ -f "$NST_FEED/homebox/Makefile" ]; then
+  sed -i 's/[[:space:]]*python3-email//g; s/[[:space:]]*python3-pkg-resources//g' "$NST_FEED/luci-app-netspeedtest/Makefile"
   if ! grep -q 'src-link netspeedtest ' feeds.conf.default; then
     echo "src-link netspeedtest $NST_FEED" >> feeds.conf.default
     echo "✅ 已追加 netspeedtest feed: $NST_FEED"
