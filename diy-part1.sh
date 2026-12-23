@@ -7,7 +7,6 @@
 # 本仓库（Actions-OpenWrt-RTL9617C）用途：
 #   把 crysister/rtl9617c-immortalwrt（默认 master 分支，也兼容 lyq1996/rtl9617c-openwrt refactor）编成固件，内置常用插件组合：
 #     - RTL9617C 全套原生 PON / PE / QoS-v2 / FXS / WFO（来自 feeds/rtl9617c）
-#     - luci-app-frpc + frpc（官方 luci / packages feed）
 #     - luci-app-zerotier（官方 OpenWrt luci 缺此包，从 immortalwrt/luci 稀疏拉取）+ zerotier（官方 packages feed）
 #
 
@@ -255,7 +254,6 @@ ADD_ZEROTIER_LUCI=true  # luci-app-zerotier（若上游 feeds 已用 immortalwrt
 ADD_PASSWALL2=false     # luci-app-passwall2
 ADD_OPENCLASH=false     # luci-app-openclash ⚠ 依赖 Ruby/Rust，编译极慢
 ADD_MOSDNS=false        # luci-app-mosdns
-ADD_LUCKY=false         # luci-app-lucky（DDNS + socat）
 
 USES_IMMORTAL_LUCI=false
 if [ -f feeds.conf.default ] && grep -qi 'immortalwrt/luci' feeds.conf.default; then
@@ -329,11 +327,6 @@ if [ "$ADD_MOSDNS" = "true" ]; then
     echo "::error::luci-app-mosdns 拉取失败或结构变化"
   fi
   rm -rf "$MD_TMP"
-fi
-
-# --- lucky ---
-if [ "$ADD_LUCKY" = "true" ]; then
-  clone https://github.com/sirpdboy/luci-app-lucky "$PKG_DIR/luci-app-lucky" main
 fi
 
 # ---------------------------------------------------------
